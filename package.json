@@ -1,4 +1,23 @@
 {
+  "name": "tabscade-firefox",
+  "version": "0.1.0",
+  "webExt": {
+    "ignoreFiles": [
+      "**/*",
+      "!LICENSE",
+      "!manifest.json",
+      "!background.js"
+    ],
+    "build": {
+      "overwriteDest": true
+    }
+  },
+  "scripts": {
+    "ext:run": "web-ext run",
+    "ext:build": "web-ext build",
+    "ext:lint": "web-ext lint",
+    "ext:sign": "web-ext sign"
+  },
   "dependencies": {},
   "devDependencies": {
     "@types/webextension-polyfill": "^0.12.3"
