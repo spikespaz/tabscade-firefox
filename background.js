@@ -131,17 +131,14 @@ browser.tabs.onRemoved.addListener(async (tabId) => {
   await ActiveGroupedTabs.deleteTab(tabId);
 });
 
-// Emits for `onDetached`, and `onMoved`.
-browser.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
-  if (!("groupId" in changeInfo)) return; // should not be undefined
-  console.debug("tabs.onUpdated", {
-    id: tabId,
-    active: tab.active,
-    groupId: changeInfo.groupId,
-  });
-  if (changeInfo.groupId == -1) await ActiveGroupedTabs.deleteTab(tabId);
-  else if (tab.active) await ActiveGroupedTabs.set(changeInfo.groupId, tabId);
-});
+browser.tabs.onUpdated.addListener(
+  async (tabId, { groupId }, tab) => {
+    console.debug("tabs.onUpdated", { id: tabId, active: tab.active, groupId });
+    if (groupId === -1) await ActiveGroupedTabs.deleteTab(tabId);
+    else if (tab.active) await ActiveGroupedTabs.set(groupId, tabId);
+  },
+  { properties: ["groupId"] }
+);
 
 browser.tabGroups.onRemoved.addListener(async (group) => {
   console.debug("tabGroups.onRemoved", { groupId: group.id });
