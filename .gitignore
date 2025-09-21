@@ -1,0 +1,4 @@
+/node_modules/
+
+# Not included because there are no runtime dependencies.
+/bun.lock
