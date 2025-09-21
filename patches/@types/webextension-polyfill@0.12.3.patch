@@ -8,6 +8,35 @@ index b6b45576a27ea00b3e303fee49e880f33163e75c..4cb44e514d261fee0b4bc3c094dbc4a6
           */
 -        collapsed?: number;
 +        collapsed?: boolean;
- 
+
          /**
           * The color of the group.
+diff --git a/namespaces/tabs.d.ts b/namespaces/tabs.d.ts
+index 943bcd5723b465075a019bc841da44c7956b6443..f06d744a122d85152b4ae93807d417afd564fd4f 100644
+--- a/namespaces/tabs.d.ts
++++ b/namespaces/tabs.d.ts
+@@ -459,9 +459,11 @@ export namespace Tabs {
+         | "autoDiscardable"
+         | "discarded"
+         | "favIconUrl"
++        | "groupId"
+         | "hidden"
+         | "isArticle"
+         | "mutedInfo"
++        | "openerTabId"
+         | "pinned"
+         | "sharingState"
+         | "status"
+@@ -915,6 +917,12 @@ export namespace Tabs {
+          */
+         favIconUrl?: string;
+
++        /**
++         * The ID of the group the tabs are in or <code>-1</code> (<code>tabGroups.TAB_GROUP_ID_NONE`</code>) for ungrouped tabs.
++         * Optional.
++         */
++        groupId?: number,
++
+         /**
+          * The tab's new hidden state.
+          * Optional.
