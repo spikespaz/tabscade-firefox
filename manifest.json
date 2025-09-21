@@ -6,7 +6,8 @@
     "description": "Collapse all other tab groups when switching tabs.",
     "permissions": [
         "tabs",
-        "tabGroups"
+        "tabGroups",
+        "storage"
     ],
     "background": {
         "scripts": [
