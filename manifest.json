@@ -1,9 +1,9 @@
 {
     "manifest_version": 3,
-    "name": "Auto-Collapse Tab Groups",
-    "version": "0.1",
+    "name": "Tabscade",
+    "version": "0.1.0",
     "author": "Jacob Birkett",
-    "description": "Collapse all other tab groups when switching tabs.",
+    "description": "Cascade your tab groups automatically when switching tabs.",
     "permissions": [
         "tabs",
         "tabGroups",
@@ -16,7 +16,7 @@
     },
     "browser_specific_settings": {
         "gecko": {
-            "id": "auto-collapse-tab-groups@birkett.dev",
+            "id": "auto-tabscade@birkett.dev",
             "strict_min_version": "139.0"
         }
     }
