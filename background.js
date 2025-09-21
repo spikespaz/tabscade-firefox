@@ -33,14 +33,10 @@ class ActiveGroupedTabs {
     this.#init = (async () => {
       if (this.#state !== undefined) return;
 
-      const { [this.#storeKey]: data } = await browser.storage.local.get(
-        this.#storeKey
-      );
-      if (Array.isArray(data)) {
-        this.#state = new Map(data);
-      } else {
-        this.#state = new Map();
-      }
+      const store = await browser.storage.local.get(this.#storeKey);
+      const { [this.#storeKey]: data } = store;
+      if (Array.isArray(data)) this.#state = new Map(data);
+      else this.#state = new Map();
 
       let activeTabs = await browser.tabs.query({ active: true });
       for (const tab of activeTabs)
