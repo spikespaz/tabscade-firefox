@@ -16,10 +16,6 @@ async function collapseInactiveGroups(windowId, activeGroupId) {
       await browser.tabGroups.update(group.id, { collapsed: true });
 }
 
-browser.tabGroups.onMoved.addListener(async (group) => {
-  await collapseInactiveGroups(group.windowId, group.id);
-});
-
 // Default behavior for ungrouped tabs is when an active tab is moved to another window,
 // it will remain active on it's destination window.
 // This is in contrast to the behavior for moving a group with an active tab;
@@ -152,6 +148,7 @@ browser.tabGroups.onRemoved.addListener(async (group) => {
 browser.tabGroups.onMoved.addListener(async (group) => {
   const activeTabId = await ActiveGroupedTabs.get(group.id);
   console.debug("tabGroups.onMoved", { groupId: group.id, activeTabId });
+  await collapseInactiveGroups(group.windowId, group.id);
   if (activeTabId === undefined) return;
   const tab = await browser.tabs.get(activeTabId);
   if (tab.groupId === group.id && tab.windowId === group.windowId)
