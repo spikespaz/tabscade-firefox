@@ -8,8 +8,9 @@ async function collapseInactiveGroups(windowId, activeGroupId) {
     .filter((group) => group.id !== activeGroupId)
     .map((group) => group.id);
   console.debug("collapse", groupIds);
-  for (const groupId of groupIds)
-    await browser.tabGroups.update(groupId, { collapsed: true });
+  await Promise.allSettled(
+    groupIds.map((id) => browser.tabGroups.update(id, { collapsed: true }))
+  );
 }
 
 // Default behavior for ungrouped tabs is when an active tab is moved to another window,
@@ -100,8 +101,10 @@ browser.tabs.onCreated.addListener(async (tab) => {
   console.debug("tabs.onCreated", { id: tab.id, groupId: tab.groupId });
   suppressOnActivated.add(tab.id);
   if (tab.groupId === -1) return;
-  await ActiveGroupedTabs.set(tab.groupId, tab.id);
-  await collapseInactiveGroups(tab.windowId, tab.groupId);
+  await Promise.allSettled([
+    ActiveGroupedTabs.set(tab.groupId, tab.id),
+    collapseInactiveGroups(tab.windowId, tab.groupId),
+  ]);
 });
 
 browser.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
@@ -109,8 +112,10 @@ browser.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
   const { groupId } = await browser.tabs.get(tabId);
   console.debug("tabs.onActivated", { id: tabId, groupId });
   if (groupId === -1) return;
-  await ActiveGroupedTabs.set(groupId, tabId);
-  await collapseInactiveGroups(windowId, groupId);
+  await Promise.allSettled([
+    ActiveGroupedTabs.set(groupId, tabId),
+    collapseInactiveGroups(windowId, groupId),
+  ]);
 });
 
 browser.tabs.onRemoved.addListener(async (tabId) => {
@@ -122,10 +127,11 @@ browser.tabs.onUpdated.addListener(
   async (tabId, { groupId }, tab) => {
     console.debug("tabs.onUpdated", { id: tabId, active: tab.active, groupId });
     if (groupId === -1) await ActiveGroupedTabs.deleteTab(tabId);
-    else if (tab.active) {
-      await ActiveGroupedTabs.set(groupId, tabId);
-      await collapseInactiveGroups(tab.windowId, groupId);
-    }
+    else if (tab.active)
+      Promise.allSettled([
+        await ActiveGroupedTabs.set(groupId, tabId),
+        await collapseInactiveGroups(tab.windowId, groupId),
+      ]);
   },
   { properties: ["groupId"] }
 );
