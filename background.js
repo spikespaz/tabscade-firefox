@@ -3,17 +3,13 @@
  * @param {number} activeGroupId
  */
 async function collapseInactiveGroups(windowId, activeGroupId) {
-  const expanded = await browser.tabGroups.query({
-    windowId,
-    collapsed: false,
-  });
-  console.debug(
-    "collapse",
-    expanded.map((group) => group.id)
-  );
-  for (const group of expanded)
-    if (group.id !== activeGroupId)
-      await browser.tabGroups.update(group.id, { collapsed: true });
+  const groups = await browser.tabGroups.query({ windowId, collapsed: false });
+  const groupIds = groups
+    .filter((group) => group.id !== activeGroupId)
+    .map((group) => group.id);
+  console.debug("collapse", groupIds);
+  for (const groupId of groupIds)
+    await browser.tabGroups.update(groupId, { collapsed: true });
 }
 
 // Default behavior for ungrouped tabs is when an active tab is moved to another window,
