@@ -1,0 +1,22 @@
+{
+    "manifest_version": 3,
+    "name": "Auto-Collapse Tab Groups",
+    "version": "0.1",
+    "author": "Jacob Birkett",
+    "description": "Collapse all other tab groups when switching tabs.",
+    "permissions": [
+        "tabs",
+        "tabGroups"
+    ],
+    "background": {
+        "scripts": [
+            "background.js"
+        ]
+    },
+    "browser_specific_settings": {
+        "gecko": {
+            "id": "auto-collapse-tab-groups@birkett.dev",
+            "strict_min_version": "139.0"
+        }
+    }
+}
