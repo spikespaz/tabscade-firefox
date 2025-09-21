@@ -54,13 +54,8 @@ class ActiveGroupedTabs {
       const { [this.#storeKey]: data } = await browser.storage.local.get(
         this.#storeKey
       );
-      if (data && typeof data === "object") {
-        this.#state = new Map(
-          Object.entries(data).map(([groupId, tabId]) => [
-            Number(groupId),
-            tabId,
-          ])
-        );
+      if (Array.isArray(data)) {
+        this.#state = new Map(data);
       } else {
         this.#state = new Map();
       }
@@ -80,8 +75,9 @@ class ActiveGroupedTabs {
 
   static async #store() {
     await this.init();
-    const data = Object.fromEntries(this.#state);
-    await browser.storage.local.set({ [this.#storeKey]: data });
+    await browser.storage.local.set({
+      [this.#storeKey]: Array.from(this.#state),
+    });
   }
 
   static async set(groupId, tabId) {
