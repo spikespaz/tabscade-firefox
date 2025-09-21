@@ -2,3 +2,6 @@
 
 # Not included because there are no runtime dependencies.
 /bun.lock
+
+# Output of `web-ext build`.
+/web-ext-artifacts/
