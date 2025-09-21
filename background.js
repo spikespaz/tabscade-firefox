@@ -7,15 +7,14 @@ async function collapseInactiveGroups(windowId, activeGroupId) {
     windowId,
     collapsed: false,
   });
+  console.debug(
+    "collapse",
+    expanded.map((group) => group.id)
+  );
   for (const group of expanded)
     if (group.id !== activeGroupId)
       await browser.tabGroups.update(group.id, { collapsed: true });
 }
-
-browser.tabs.onMoved.addListener(async (tabId, moveInfo) => {
-  let groupId = (await browser.tabs.get(tabId)).groupId;
-  if (groupId !== -1) await collapseInactiveGroups(moveInfo.windowId, groupId);
-});
 
 browser.tabGroups.onMoved.addListener(async (group) => {
   await collapseInactiveGroups(group.windowId, group.id);
@@ -135,7 +134,10 @@ browser.tabs.onUpdated.addListener(
   async (tabId, { groupId }, tab) => {
     console.debug("tabs.onUpdated", { id: tabId, active: tab.active, groupId });
     if (groupId === -1) await ActiveGroupedTabs.deleteTab(tabId);
-    else if (tab.active) await ActiveGroupedTabs.set(groupId, tabId);
+    else if (tab.active) {
+      await ActiveGroupedTabs.set(groupId, tabId);
+      await collapseInactiveGroups(tab.windowId, groupId);
+    }
   },
   { properties: ["groupId"] }
 );
