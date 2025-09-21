@@ -2,5 +2,8 @@
   "dependencies": {},
   "devDependencies": {
     "@types/webextension-polyfill": "^0.12.3"
+  },
+  "patchedDependencies": {
+    "@types/webextension-polyfill@0.12.3": "patches/@types/webextension-polyfill@0.12.3.patch"
   }
 }

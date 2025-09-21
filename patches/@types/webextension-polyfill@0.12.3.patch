@@ -1,0 +1,13 @@
+diff --git a/namespaces/tabGroups.d.ts b/namespaces/tabGroups.d.ts
+index b6b45576a27ea00b3e303fee49e880f33163e75c..4cb44e514d261fee0b4bc3c094dbc4a6ba9cde14 100644
+--- a/namespaces/tabGroups.d.ts
++++ b/namespaces/tabGroups.d.ts
+@@ -93,7 +93,7 @@ export namespace TabGroups {
+          * Whether the group should be collapsed.
+          * Optional.
+          */
+-        collapsed?: number;
++        collapsed?: boolean;
+ 
+         /**
+          * The color of the group.
