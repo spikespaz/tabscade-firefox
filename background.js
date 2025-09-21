@@ -102,6 +102,11 @@ class ActiveGroupedTabs {
     return ok;
   }
 
+  static async deleteTab(id) {
+    for (const [groupId, tabId] of await this.entries())
+      if (tabId === id) await this.delete(groupId);
+  }
+
   static async entries() {
     await this.init();
     return this.#state.entries();
@@ -127,14 +132,9 @@ browser.tabs.onActivated.addListener(async ({ tabId }) => {
   if (tab.groupId !== -1) await ActiveGroupedTabs.set(tab.groupId, tab.id);
 });
 
-async function deleteGroupedTabId(id) {
-  for (const [groupId, tabId] of await ActiveGroupedTabs.entries())
-    if (tabId === id) await ActiveGroupedTabs.delete(groupId);
-}
-
 browser.tabs.onRemoved.addListener(async (tabId) => {
   console.debug("tabs.onRemoved", { id: tabId });
-  await deleteGroupedTabId(tabId);
+  await ActiveGroupedTabs.deleteTab(tabId);
 });
 
 // Emits for `onDetached`, and `onMoved`.
@@ -145,7 +145,7 @@ browser.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
     active: tab.active,
     groupId: changeInfo.groupId,
   });
-  if (changeInfo.groupId == -1) await deleteGroupedTabId(tabId);
+  if (changeInfo.groupId == -1) await ActiveGroupedTabs.deleteTab(tabId);
   else if (tab.active) await ActiveGroupedTabs.set(changeInfo.groupId, tabId);
 });
 
