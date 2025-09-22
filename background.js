@@ -1,3 +1,5 @@
+/** @typedef {{ activeTabId: number | undefined }} TabGroupState */
+
 /**
  * @param {number} windowId
  * @param {number} activeGroupId
@@ -20,12 +22,12 @@ async function collapseInactiveGroups(windowId, activeGroupId) {
 // will be moved, however the destination window retains its prior active tab.
 // This is inconsistent, so following is a fix.
 
-class ActiveGroupedTabs {
-  static #storeKey = "activeGroupedTabs";
+class TabGroupStates {
+  static #storeKey = "tabGroups";
 
   /** @type {Promise<void> | undefined} */
   static #init = undefined;
-  /** @type {Map<number, number> | undefined} groupId -> tabId */
+  /** @type {Map<number, TabGroupState> | undefined} groupId -> TabGroupState */
   static #state = undefined;
 
   static init() {
@@ -41,7 +43,7 @@ class ActiveGroupedTabs {
 
       let activeTabs = await browser.tabs.query({ active: true });
       for (const tab of activeTabs)
-        if (tab.groupId != -1) this.#state.set(tab.groupId, tab.id);
+        if (tab.groupId != -1) this.#getState(tab.groupId).activeTabId = tab.id;
 
       void this.#store();
     })().catch((err) => {
@@ -52,18 +54,21 @@ class ActiveGroupedTabs {
     return this.#init;
   }
 
+  // TODO: Refactor to remove this, ensure that each `groupId` that can be queried already exists.
+  static #getState(groupId) {
+    let state = this.#state.get(groupId);
+    if (state === undefined) {
+      state = { activeTabId: undefined };
+      this.#state.set(groupId, state);
+    }
+    return state;
+  }
+
   static async #store() {
     await this.init();
     await browser.storage.local.set({
       [this.#storeKey]: Array.from(this.#state),
     });
-  }
-
-  static async set(groupId, tabId) {
-    console.debug("set", { groupId, tabId });
-    await this.init();
-    this.#state.set(groupId, tabId);
-    void this.#store();
   }
 
   static async get(groupId) {
@@ -80,9 +85,24 @@ class ActiveGroupedTabs {
     return ok;
   }
 
+  static async setActiveTab(groupId, tabId) {
+    console.debug("setActiveTab", { groupId, tabId });
+    if (groupId === -1) return;
+    if (tabId === -1) tabId = undefined;
+    await this.init();
+    const state = this.#getState(groupId);
+    if (state.activeTabId === tabId) return;
+    state.activeTabId = tabId;
+    void this.#store();
+  }
+
   static async deleteTab(id) {
-    for (const [groupId, tabId] of await this.entries())
-      if (tabId === id) await this.delete(groupId);
+    for (const [_, groupState] of await this.entries())
+      if (groupState.activeTabId === id) {
+        groupState.activeTabId = undefined;
+        await this.#store();
+        return;
+      }
   }
 
   static async entries() {
@@ -91,8 +111,8 @@ class ActiveGroupedTabs {
   }
 }
 
-browser.runtime.onStartup.addListener(() => ActiveGroupedTabs.init());
-browser.runtime.onInstalled.addListener(() => ActiveGroupedTabs.init());
+browser.runtime.onStartup.addListener(() => TabGroupStates.init());
+browser.runtime.onInstalled.addListener(() => TabGroupStates.init());
 
 const suppressTabsOnActivated = new Set();
 
@@ -102,7 +122,7 @@ browser.tabs.onCreated.addListener(async (tab) => {
   suppressTabsOnActivated.add(tab.id);
   if (tab.groupId === -1) return;
   await Promise.allSettled([
-    ActiveGroupedTabs.set(tab.groupId, tab.id),
+    TabGroupStates.setActiveTab(tab.groupId, tab.id),
     collapseInactiveGroups(tab.windowId, tab.groupId),
   ]);
 });
@@ -113,23 +133,23 @@ browser.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
   console.debug("tabs.onActivated", { id: tabId, groupId });
   if (groupId === -1) return;
   await Promise.allSettled([
-    ActiveGroupedTabs.set(groupId, tabId),
+    TabGroupStates.setActiveTab(groupId, tabId),
     collapseInactiveGroups(windowId, groupId),
   ]);
 });
 
 browser.tabs.onRemoved.addListener(async (tabId) => {
   console.debug("tabs.onRemoved", { id: tabId });
-  await ActiveGroupedTabs.deleteTab(tabId);
+  await TabGroupStates.deleteTab(tabId);
 });
 
 browser.tabs.onUpdated.addListener(
   async (tabId, { groupId }, tab) => {
     console.debug("tabs.onUpdated", { id: tabId, active: tab.active, groupId });
-    if (groupId === -1) await ActiveGroupedTabs.deleteTab(tabId);
+    if (groupId === -1) await TabGroupStates.deleteTab(tabId);
     else if (tab.active)
       Promise.allSettled([
-        await ActiveGroupedTabs.set(groupId, tabId),
+        await TabGroupStates.setActiveTab(groupId, tabId),
         await collapseInactiveGroups(tab.windowId, groupId),
       ]);
   },
@@ -138,13 +158,13 @@ browser.tabs.onUpdated.addListener(
 
 browser.tabGroups.onRemoved.addListener(async (group) => {
   console.debug("tabGroups.onRemoved", { groupId: group.id });
-  await ActiveGroupedTabs.delete(group.id);
+  await TabGroupStates.delete(group.id);
 });
 
 // TODO: If a group has no active tabs when it is moved, don't expand it.
 // TODO: If a group is collapsed when it is moved, don't expand it. Undecided if the active tab should be focused.
 browser.tabGroups.onMoved.addListener(async (group) => {
-  const activeTabId = await ActiveGroupedTabs.get(group.id);
+  const { activeTabId } = await TabGroupStates.get(group.id);
   console.debug("tabGroups.onMoved", { groupId: group.id, activeTabId });
   await collapseInactiveGroups(group.windowId, group.id);
   if (activeTabId === undefined) return;
