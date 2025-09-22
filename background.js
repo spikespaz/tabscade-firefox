@@ -94,12 +94,12 @@ class ActiveGroupedTabs {
 browser.runtime.onStartup.addListener(() => ActiveGroupedTabs.init());
 browser.runtime.onInstalled.addListener(() => ActiveGroupedTabs.init());
 
-const suppressOnActivated = new Set();
+const suppressTabsOnActivated = new Set();
 
 browser.tabs.onCreated.addListener(async (tab) => {
   if (tab.id === undefined || !tab.active) return;
   console.debug("tabs.onCreated", { id: tab.id, groupId: tab.groupId });
-  suppressOnActivated.add(tab.id);
+  suppressTabsOnActivated.add(tab.id);
   if (tab.groupId === -1) return;
   await Promise.allSettled([
     ActiveGroupedTabs.set(tab.groupId, tab.id),
@@ -108,7 +108,7 @@ browser.tabs.onCreated.addListener(async (tab) => {
 });
 
 browser.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
-  if (suppressOnActivated.delete(tabId)) return;
+  if (suppressTabsOnActivated.delete(tabId)) return;
   const { groupId } = await browser.tabs.get(tabId);
   console.debug("tabs.onActivated", { id: tabId, groupId });
   if (groupId === -1) return;
