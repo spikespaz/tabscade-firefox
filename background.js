@@ -54,6 +54,10 @@ class TabGroupStates {
     return this.#init;
   }
 
+  static #debug(...params) {
+    console.debug(`[${this.name}]`, ...params);
+  }
+
   // TODO: Refactor to remove this, ensure that each `groupId` that can be queried already exists.
   static #getState(groupId) {
     let state = this.#state.get(groupId);
@@ -72,13 +76,13 @@ class TabGroupStates {
   }
 
   static async get(groupId) {
-    console.debug("get", { groupId });
+    this.#debug("get", { groupId });
     await this.init();
     return this.#state.get(groupId);
   }
 
   static async delete(groupId) {
-    console.debug("delete", { groupId });
+    this.#debug("delete", { groupId });
     await this.init();
     const ok = this.#state.delete(groupId);
     if (ok) void this.#store();
@@ -86,7 +90,7 @@ class TabGroupStates {
   }
 
   static async setActiveTab(groupId, tabId) {
-    console.debug("setActiveTab", { groupId, tabId });
+    this.#debug("setActiveTab", { groupId, tabId });
     if (groupId === -1) return;
     if (tabId === -1) tabId = undefined;
     await this.init();
@@ -97,6 +101,7 @@ class TabGroupStates {
   }
 
   static async deleteTab(id) {
+    this.#debug("deleteTab", { id });
     for (const [_, groupState] of await this.entries())
       if (groupState.activeTabId === id) {
         groupState.activeTabId = undefined;
