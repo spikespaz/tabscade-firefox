@@ -18,13 +18,6 @@ async function collapseInactiveGroups(windowId, activeGroupId) {
   );
 }
 
-// Default behavior for ungrouped tabs is when an active tab is moved to another window,
-// it will remain active on it's destination window.
-// This is in contrast to the behavior for moving a group with an active tab;
-// when moving a group which contains the active tab to another window, the group
-// will be moved, however the destination window retains its prior active tab.
-// This is inconsistent, so following is a fix.
-
 class TabGroupStates {
   static #storeKey = "tabGroups";
 
@@ -68,6 +61,36 @@ class TabGroupStates {
 
   static #debug(...params) {
     console.debug(`[${this.name}]`, ...params);
+  }
+
+  static installListeners() {
+    browser.tabs.onActivated.addListener(async ({ tabId }) => {
+      const { groupId } = await browser.tabs.get(tabId);
+      this.#debug("tabs.onActivated", { tabId, groupId });
+      if (groupId !== -1) await this.setActiveTab(groupId, tabId);
+    });
+
+    browser.tabs.onRemoved.addListener(async (tabId) => {
+      this.#debug("tabs.onRemoved", { tabId });
+      await this.deleteTab(tabId);
+    });
+
+    browser.tabs.onUpdated.addListener(
+      async (tabId, { groupId }, tab) => {
+        this.#debug("tabs.onUpdated", { tabId, groupId });
+        if (groupId === -1) await this.deleteTab(tabId);
+        else if (tab.active) {
+          await this.deleteTab(tabId);
+          await this.setActiveTab(groupId, tabId);
+        }
+      },
+      { properties: ["groupId"] }
+    );
+
+    browser.tabGroups.onRemoved.addListener(async (group) => {
+      this.#debug("tabGroups.onRemoved", { groupId: group.id });
+      await this.delete(group.id);
+    });
   }
 
   // TODO: Refactor to remove this, ensure that each `groupId` that can be queried already exists.
@@ -130,56 +153,22 @@ class TabGroupStates {
   }
 }
 
+TabGroupStates.installListeners();
 browser.runtime.onStartup.addListener(() => TabGroupStates.init());
 browser.runtime.onInstalled.addListener(() => TabGroupStates.init());
 
-const suppressTabsOnActivated = new Set();
-
-browser.tabs.onCreated.addListener(async (tab) => {
-  if (tab.id === undefined || !tab.active) return;
-  console.debug("tabs.onCreated", { id: tab.id, groupId: tab.groupId });
-  suppressTabsOnActivated.add(tab.id);
-  if (tab.groupId === -1) return;
-  await Promise.allSettled([
-    TabGroupStates.setActiveTab(tab.groupId, tab.id),
-    collapseInactiveGroups(tab.windowId, tab.groupId),
-  ]);
+TabGroupStates.listeners.setActiveTab.add(async (groupId, _) => {
+  const { windowId } = await browser.tabGroups.get(groupId);
+  await collapseInactiveGroups(windowId, groupId);
 });
 
-browser.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
-  if (suppressTabsOnActivated.delete(tabId)) return;
-  const { groupId } = await browser.tabs.get(tabId);
-  console.debug("tabs.onActivated", { id: tabId, groupId });
-  if (groupId === -1) return;
-  await Promise.allSettled([
-    TabGroupStates.setActiveTab(groupId, tabId),
-    collapseInactiveGroups(windowId, groupId),
-  ]);
-});
-
-browser.tabs.onRemoved.addListener(async (tabId) => {
-  console.debug("tabs.onRemoved", { id: tabId });
-  await TabGroupStates.deleteTab(tabId);
-});
-
-browser.tabs.onUpdated.addListener(
-  async (tabId, { groupId }, tab) => {
-    console.debug("tabs.onUpdated", { id: tabId, active: tab.active, groupId });
-    if (groupId === -1) await TabGroupStates.deleteTab(tabId);
-    else if (tab.active)
-      Promise.allSettled([
-        await TabGroupStates.setActiveTab(groupId, tabId),
-        await collapseInactiveGroups(tab.windowId, groupId),
-      ]);
-  },
-  { properties: ["groupId"] }
-);
-
-browser.tabGroups.onRemoved.addListener(async (group) => {
-  console.debug("tabGroups.onRemoved", { groupId: group.id });
-  await TabGroupStates.delete(group.id);
-});
-
+// Default behavior for ungrouped tabs is when an active tab is moved to another window,
+// it will remain active on it's destination window.
+// This is in contrast to the behavior for moving a group with an active tab;
+// when moving a group which contains the active tab to another window, the group
+// will be moved, however the destination window retains its prior active tab.
+// This is inconsistent, so following is a fix.
+//
 // TODO: If a group has no active tabs when it is moved, don't expand it.
 // TODO: If a group is collapsed when it is moved, don't expand it. Undecided if the active tab should be focused.
 browser.tabGroups.onMoved.addListener(async (group) => {
