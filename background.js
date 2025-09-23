@@ -172,38 +172,52 @@ TabGroupStates.listeners.setActiveTab.add(async (groupId, _) => {
 // TODO: If a group has no active tabs when it is moved, don't expand it.
 // TODO: If a group is collapsed when it is moved, don't expand it. Undecided if the active tab should be focused.
 
-/** @type {Set<number> | undefined} */
-let activeTabIds = undefined;
-/** @type {Set<number>} */
-const detachedActiveTabIds = new Set();
+/**
+ * @type {{
+ *   init?: Promise<void>,
+ *   attached: Set<number>,
+ *   detached: Set<number>,
+ * }}
+ */
+const activeTabIds = {
+  attached: new Set(),
+  detached: new Set(),
+};
 
 async function initActiveTabIds() {
-  if (activeTabIds !== undefined) return;
-  const tabs = await browser.tabs.query({ active: true });
-  activeTabIds = new Set(tabs.map((tab) => tab.id));
+  if (activeTabIds.init) return activeTabIds.init;
+  activeTabIds.init = (async () => {
+    const tabs = await browser.tabs.query({ active: true });
+    activeTabIds.attached = new Set(tabs.map((tab) => tab.id));
+  })();
+  return activeTabIds.init;
 }
 
 browser.runtime.onStartup.addListener(initActiveTabIds);
 browser.runtime.onInstalled.addListener(initActiveTabIds);
 
 browser.tabs.onActivated.addListener(async ({ tabId, previousTabId }) => {
+  console.log("[activeTabIds] tabs.onActivated", { tabId, previousTabId });
   await initActiveTabIds();
-  activeTabIds.add(tabId);
-  if (previousTabId !== undefined) activeTabIds.delete(previousTabId);
+  activeTabIds.attached.add(tabId);
+  if (previousTabId !== undefined) activeTabIds.attached.delete(previousTabId);
 });
 
 browser.tabs.onRemoved.addListener(async (tabId) => {
+  console.log("[activeTabIds] tabs.onRemoved", { tabId });
   await initActiveTabIds();
-  activeTabIds.delete(tabId);
+  activeTabIds.attached.delete(tabId);
 });
 
 browser.tabs.onDetached.addListener(async (tabId) => {
+  console.log("[activeTabIds] tabs.onDetached", { tabId });
   await initActiveTabIds();
-  if (activeTabIds.delete(tabId)) detachedActiveTabIds.add(tabId);
+  if (activeTabIds.attached.delete(tabId)) activeTabIds.detached.add(tabId);
 });
 
 browser.tabs.onAttached.addListener(async (tabId) => {
+  console.log("[activeTabIds] tabs.onAttached", { tabId });
   await initActiveTabIds();
-  if (detachedActiveTabIds.delete(tabId))
+  if (activeTabIds.detached.delete(tabId))
     await browser.tabs.update(tabId, { active: true });
 });
