@@ -1,4 +1,7 @@
-/** @typedef {{ activeTabId: number | undefined }} TabGroupState */
+/**
+ * @typedef {{ activeTabId: number | undefined }} TabGroupState
+ * @typedef {(groupId: number, tabId: number) => void | Promise<void>} SetActiveTabListener
+ */
 
 /**
  * @param {number} windowId
@@ -29,6 +32,15 @@ class TabGroupStates {
   static #init = undefined;
   /** @type {Map<number, TabGroupState> | undefined} groupId -> TabGroupState */
   static #state = undefined;
+
+  /**
+   * @type {{
+   *   setActiveTab: Set<SetActiveTabListener>,
+   * }}
+   */
+  static listeners = {
+    setActiveTab: new Set(),
+  };
 
   static init() {
     if (this.#init !== undefined) return this.#init;
@@ -94,9 +106,12 @@ class TabGroupStates {
     if (groupId === -1) return;
     await this.init();
     const state = this.#getState(groupId);
-    if (state.activeTabId === tabId) return;
-    state.activeTabId = tabId;
-    void this.#store();
+    if (state.activeTabId !== tabId) {
+      state.activeTabId = tabId;
+      void this.#store();
+    }
+    for (const listener of this.listeners.setActiveTab)
+      await listener(groupId, tabId);
   }
 
   static async deleteTab(id) {
