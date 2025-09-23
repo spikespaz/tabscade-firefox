@@ -105,7 +105,7 @@ class TabGroupStates {
     for (const [_, groupState] of await this.entries())
       if (groupState.activeTabId === id) {
         groupState.activeTabId = undefined;
-        await this.#store();
+        void this.#store();
         return;
       }
   }
