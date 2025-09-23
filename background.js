@@ -92,7 +92,6 @@ class TabGroupStates {
   static async setActiveTab(groupId, tabId) {
     this.#debug("setActiveTab", { groupId, tabId });
     if (groupId === -1) return;
-    if (tabId === -1) tabId = undefined;
     await this.init();
     const state = this.#getState(groupId);
     if (state.activeTabId === tabId) return;
