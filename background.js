@@ -171,16 +171,39 @@ TabGroupStates.listeners.setActiveTab.add(async (groupId, _) => {
 //
 // TODO: If a group has no active tabs when it is moved, don't expand it.
 // TODO: If a group is collapsed when it is moved, don't expand it. Undecided if the active tab should be focused.
-browser.tabGroups.onMoved.addListener(async (group) => {
-  const { activeTabId } = await TabGroupStates.get(group.id);
-  console.debug("tabGroups.onMoved", { groupId: group.id, activeTabId });
-  await collapseInactiveGroups(group.windowId, group.id);
-  if (activeTabId === undefined) return;
-  const tab = await browser.tabs.get(activeTabId);
-  if (tab.groupId === group.id && tab.windowId === group.windowId)
-    await browser.tabs.update(tab.id, { active: true });
+
+/** @type {Set<number> | undefined} */
+let activeTabIds = undefined;
+/** @type {Set<number>} */
+const detachedActiveTabIds = new Set();
+
+async function initActiveTabIds() {
+  if (activeTabIds !== undefined) return;
+  const tabs = await browser.tabs.query({ active: true });
+  activeTabIds = new Set(tabs.map((tab) => tab.id));
+}
+
+browser.runtime.onStartup.addListener(initActiveTabIds);
+browser.runtime.onInstalled.addListener(initActiveTabIds);
+
+browser.tabs.onActivated.addListener(async ({ tabId, previousTabId }) => {
+  await initActiveTabIds();
+  activeTabIds.add(tabId);
+  if (previousTabId !== undefined) activeTabIds.delete(previousTabId);
 });
 
-browser.tabGroups.onUpdated.addListener(async (group) => {
-  console.debug("tabGroups.onUpdated", { groupId: group.id });
+browser.tabs.onRemoved.addListener(async (tabId) => {
+  await initActiveTabIds();
+  activeTabIds.delete(tabId);
+});
+
+browser.tabs.onDetached.addListener(async (tabId) => {
+  await initActiveTabIds();
+  if (activeTabIds.delete(tabId)) detachedActiveTabIds.add(tabId);
+});
+
+browser.tabs.onAttached.addListener(async (tabId) => {
+  await initActiveTabIds();
+  if (detachedActiveTabIds.delete(tabId))
+    await browser.tabs.update(tabId, { active: true });
 });
